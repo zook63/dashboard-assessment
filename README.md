@@ -56,3 +56,36 @@ What goes on the dashboard is up to you. We hire people who can decide.
 After this ships to Dana, our QA team needs to verify the numbers monthly without asking you. **Ship at least one automated test for the metric calculations.** Vitest is set up — `pnpm test` will run it. Pick what's worth testing.
 
 And in three months when an intern takes this over, they'll need to know what you decided and why. Comments where it matters.
+
+---
+
+## What we built for Dana
+
+### The Monday number
+The hero metric is **connected calls in the rolling last 7 days** (`outcome = 'connected'`, `started_at` between now−168h and now). It is the first thing on the page and comes from `getConnectedCallsLast7Days()` in `src/lib/reporting.ts` — never cached, never hardcoded.
+
+### Week-over-week, not another spreadsheet
+- **Agent trends table** — each agent’s connects and connect rate for the last 7 days vs. the 7 days before, with a simple Improving / Steady / Slipping label (±0.5 pt rate threshold).
+- **Monday morning** — the five agents with the largest *drop* in connect rate week-over-week. Dana gets a short list of who to coach first, not a grid export.
+- **By team** and **top connectors** — context without leaving the page.
+
+### Data layer
+All SQL lives in `src/lib/reporting.ts` via `getDb()`. API routes are thin wrappers. Date bucketing uses UTC calendar days (`date(started_at)` in SQLite) so digest rows line up with `YYYY-MM-DD` keys.
+
+### Reporting API
+Four routes under `src/app/api/`, all `Cache-Control: no-store`:
+- `GET /api/weekly-digest`
+- `GET /api/weekly-digest.csv`
+- `GET /api/agents/[id]/scorecard`
+- `GET /api/teams/[name]/summary` (URL-encoded team names, e.g. `West%20Coast`)
+
+### Tests
+`src/lib/reporting.test.ts` locks the rolling-7 connected definition, connect-rate math, 28-day digest shape, and CSV quoting for team names with spaces. Run `pnpm seed` then `pnpm test`.
+
+### Run locally
+```bash
+pnpm install
+pnpm seed
+pnpm dev
+```
+Open http://localhost:3000 — layout is tuned for 375px (stacked cards, horizontal scroll on the agent table).
